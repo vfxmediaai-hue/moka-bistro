@@ -1,0 +1,9 @@
+# Render Blueprint — خدمة ويب مجانية برابط HTTPS جاهز (من غير دومين)
+services:
+  - type: web
+    name: moka-bistro
+    runtime: node
+    plan: free
+    buildCommand: "echo built client is included"
+    startCommand: "node server.mjs"
+    healthCheckPath: /healthz

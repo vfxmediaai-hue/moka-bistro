@@ -1,0 +1,716 @@
+[
+ {
+  "category": "قهوة ساخنة",
+  "nameAr": "أمريكانو",
+  "nameEn": "Americano",
+  "price": 90,
+  "featured": false
+ },
+ {
+  "category": "قهوة ساخنة",
+  "nameAr": "كورتادو",
+  "nameEn": "Cortado",
+  "price": 95,
+  "featured": false
+ },
+ {
+  "category": "قهوة ساخنة",
+  "nameAr": "فلات وايت",
+  "nameEn": "Flat White",
+  "price": 100,
+  "featured": false
+ },
+ {
+  "category": "قهوة ساخنة",
+  "nameAr": "كابتشينو",
+  "nameEn": "Cappuccino",
+  "price": 110,
+  "featured": true
+ },
+ {
+  "category": "قهوة ساخنة",
+  "nameAr": "لاتيه",
+  "nameEn": "Latte",
+  "price": 110,
+  "featured": false
+ },
+ {
+  "category": "قهوة ساخنة",
+  "nameAr": "سبانيش لاتيه",
+  "nameEn": "Spanish Latte",
+  "price": 140,
+  "featured": false
+ },
+ {
+  "category": "قهوة ساخنة",
+  "nameAr": "لاتيه الكراميل المملح",
+  "nameEn": "Salted Caramel Latte",
+  "price": 135,
+  "featured": false
+ },
+ {
+  "category": "قهوة ساخنة",
+  "nameAr": "كراميل ماكياتو",
+  "nameEn": "Caramel Macchiato",
+  "price": 135,
+  "featured": false
+ },
+ {
+  "category": "قهوة ساخنة",
+  "nameAr": "لاتيه توفي بالمكسرات",
+  "nameEn": "Toffee Nut Latte",
+  "price": 135,
+  "featured": false
+ },
+ {
+  "category": "قهوة ساخنة",
+  "nameAr": "لاتيه الفستق",
+  "nameEn": "Pistachio Latte",
+  "price": 150,
+  "featured": false
+ },
+ {
+  "category": "قهوة ساخنة",
+  "nameAr": "لاتيه اللوتس",
+  "nameEn": "Lotus Latte",
+  "price": 150,
+  "featured": false
+ },
+ {
+  "category": "قهوة ساخنة",
+  "nameAr": "موكا",
+  "nameEn": "Mocha",
+  "price": 135,
+  "featured": false
+ },
+ {
+  "category": "قهوة ساخنة",
+  "nameAr": "وايت موكا",
+  "nameEn": "White Mocha",
+  "price": 135,
+  "featured": false
+ },
+ {
+  "category": "قهوة ساخنة",
+  "nameAr": "قهوة فرنسي",
+  "nameEn": "French Coffee",
+  "price": 90,
+  "featured": false
+ },
+ {
+  "category": "قهوة مثلجة",
+  "nameAr": "أمريكانو مثلج",
+  "nameEn": "Iced Americano",
+  "price": 110,
+  "featured": false
+ },
+ {
+  "category": "قهوة مثلجة",
+  "nameAr": "لاتيه مثلج",
+  "nameEn": "Iced Latte",
+  "price": 125,
+  "featured": false
+ },
+ {
+  "category": "قهوة مثلجة",
+  "nameAr": "آيس سبانش لاتيه",
+  "nameEn": "Iced Spanish Latte",
+  "price": 140,
+  "featured": false
+ },
+ {
+  "category": "قهوة مثلجة",
+  "nameAr": "لاتيه كراميل مملح مثلج",
+  "nameEn": "Iced Salted Caramel Latte",
+  "price": 135,
+  "featured": true
+ },
+ {
+  "category": "قهوة مثلجة",
+  "nameAr": "كراميل ماكياتو مثلج",
+  "nameEn": "Iced Caramel Macchiato",
+  "price": 135,
+  "featured": false
+ },
+ {
+  "category": "قهوة مثلجة",
+  "nameAr": "لاتيه الفستق المثلج",
+  "nameEn": "Iced Pistachio Latte",
+  "price": 150,
+  "featured": false
+ },
+ {
+  "category": "قهوة مثلجة",
+  "nameAr": "موكا مثلجة",
+  "nameEn": "Iced Mocha",
+  "price": 135,
+  "featured": false
+ },
+ {
+  "category": "قهوة مثلجة",
+  "nameAr": "وايت موكا مثلجة",
+  "nameEn": "Iced White Mocha",
+  "price": 135,
+  "featured": false
+ },
+ {
+  "category": "ماتشا",
+  "nameAr": "ماتشا ساخنة",
+  "nameEn": "Hot Matcha Tea",
+  "price": 135,
+  "featured": false
+ },
+ {
+  "category": "ماتشا",
+  "nameAr": "ماتشا مثلجة",
+  "nameEn": "Iced Matcha",
+  "price": 135,
+  "featured": false
+ },
+ {
+  "category": "ماتشا",
+  "nameAr": "ماتشا كلاود فراولة",
+  "nameEn": "Matcha Cloud Strawberry",
+  "price": 150,
+  "featured": false
+ },
+ {
+  "category": "ماتشا",
+  "nameAr": "ماتشا كلاود بلو بيري",
+  "nameEn": "Matcha Cloud Blueberry",
+  "price": 150,
+  "featured": false
+ },
+ {
+  "category": "ماتشا",
+  "nameAr": "ماتشا فرابيه",
+  "nameEn": "Matcha Frappe",
+  "price": 140,
+  "featured": false
+ },
+ {
+  "category": "فرابيه",
+  "nameAr": "قهوة فرابيه",
+  "nameEn": "Coffee Frappe",
+  "price": 140,
+  "featured": true
+ },
+ {
+  "category": "فرابيه",
+  "nameAr": "كراميل فرابيه",
+  "nameEn": "Caramel Frappe",
+  "price": 140,
+  "featured": true
+ },
+ {
+  "category": "فرابيه",
+  "nameAr": "سبانش لاتيه فرابيه",
+  "nameEn": "Spanish Latte Frappe",
+  "price": 150,
+  "featured": false
+ },
+ {
+  "category": "فرابيه",
+  "nameAr": "فرابيه كراميل مملح",
+  "nameEn": "Salted Caramel Frappe",
+  "price": 140,
+  "featured": false
+ },
+ {
+  "category": "فرابيه",
+  "nameAr": "موكا فرابيه",
+  "nameEn": "Mocha Frappe",
+  "price": 140,
+  "featured": false
+ },
+ {
+  "category": "فرابيه",
+  "nameAr": "وايت موكا فرابيه",
+  "nameEn": "White Mocha Frappe",
+  "price": 140,
+  "featured": false
+ },
+ {
+  "category": "فرابيه",
+  "nameAr": "فانيليا كراميل فرابيه",
+  "nameEn": "Vanilla Caramel Frappe",
+  "price": 140,
+  "featured": false
+ },
+ {
+  "category": "فرابيه",
+  "nameAr": "فرابيه الفستق",
+  "nameEn": "Pistachio Frappe",
+  "price": 150,
+  "featured": false
+ },
+ {
+  "category": "فرابيه",
+  "nameAr": "فرابيه توفي بالمكسرات",
+  "nameEn": "Toffee Nut Frappe",
+  "price": 140,
+  "featured": false
+ },
+ {
+  "category": "فرابيه",
+  "nameAr": "لوتس فرابيه",
+  "nameEn": "Lotus Frappe",
+  "price": 140,
+  "featured": false
+ },
+ {
+  "category": "موهيتو",
+  "nameAr": "كلاسيك موهيتو",
+  "nameEn": "Classic Mojito",
+  "price": 130,
+  "featured": false
+ },
+ {
+  "category": "موهيتو",
+  "nameAr": "موهيتو أزرق",
+  "nameEn": "Blue Mojito",
+  "price": 130,
+  "featured": false
+ },
+ {
+  "category": "موهيتو",
+  "nameAr": "موهيتو التفاح",
+  "nameEn": "Apple Mojito",
+  "price": 130,
+  "featured": false
+ },
+ {
+  "category": "موهيتو",
+  "nameAr": "موهيتو التوت الأزرق",
+  "nameEn": "Blueberry Mojito",
+  "price": 130,
+  "featured": false
+ },
+ {
+  "category": "موهيتو",
+  "nameAr": "باشون موهيتو",
+  "nameEn": "Passion Mojito",
+  "price": 130,
+  "featured": false
+ },
+ {
+  "category": "موهيتو",
+  "nameAr": "موهيتو الفراولة",
+  "nameEn": "Strawberry Mojito",
+  "price": 130,
+  "featured": false
+ },
+ {
+  "category": "موهيتو",
+  "nameAr": "موهيتو الخوخ",
+  "nameEn": "Peach Mojito",
+  "price": 130,
+  "featured": false
+ },
+ {
+  "category": "سموذي",
+  "nameAr": "سموثي التوت الأزرق",
+  "nameEn": "Blueberry Smoothie",
+  "price": 135,
+  "featured": false
+ },
+ {
+  "category": "سموذي",
+  "nameAr": "سموثي الفراولة",
+  "nameEn": "Strawberry Smoothie",
+  "price": 135,
+  "featured": false
+ },
+ {
+  "category": "سموذي",
+  "nameAr": "سموثي خوخ",
+  "nameEn": "Peach Smoothie",
+  "price": 135,
+  "featured": false
+ },
+ {
+  "category": "سموذي",
+  "nameAr": "سموثي باشن وخوخ",
+  "nameEn": "Passion & Peach Smoothie",
+  "price": 135,
+  "featured": false
+ },
+ {
+  "category": "سموذي",
+  "nameAr": "سموثي التفاح الأخضر",
+  "nameEn": "Green Apple Smoothie",
+  "price": 135,
+  "featured": false
+ },
+ {
+  "category": "مشروبات أخرى",
+  "nameAr": "هوت شوكلت",
+  "nameEn": "Hot Chocolate",
+  "price": 125,
+  "featured": false
+ },
+ {
+  "category": "مشروبات أخرى",
+  "nameAr": "شوكولاتة مثلجة",
+  "nameEn": "Iced Chocolate",
+  "price": 125,
+  "featured": false
+ },
+ {
+  "category": "معجنات",
+  "nameAr": "دونات اللوتس",
+  "nameEn": "Lotus Donut",
+  "price": 85,
+  "featured": false
+ },
+ {
+  "category": "معجنات",
+  "nameAr": "دونات بالشوكولاتة البيضاء",
+  "nameEn": "White Chocolate Donut",
+  "price": 85,
+  "featured": false
+ },
+ {
+  "category": "معجنات",
+  "nameAr": "كيكة إنجليزية بالفانيليا",
+  "nameEn": "Vanilla English Cake",
+  "price": 90,
+  "featured": false
+ },
+ {
+  "category": "معجنات",
+  "nameAr": "كيك إنجليزي رخامي",
+  "nameEn": "Marble English Cake",
+  "price": 90,
+  "featured": false
+ },
+ {
+  "category": "معجنات",
+  "nameAr": "دونات الشوكولاتة بوسطن",
+  "nameEn": "Boston Chocolate Donut",
+  "price": 80,
+  "featured": false
+ },
+ {
+  "category": "حلويات",
+  "nameAr": "تشيز كيك التوت الأزرق",
+  "nameEn": "Blueberry Cheesecake",
+  "price": 140,
+  "featured": true
+ },
+ {
+  "category": "حلويات",
+  "nameAr": "كيك ماتيلدا",
+  "nameEn": "Matilda Cake",
+  "price": 160,
+  "featured": true
+ },
+ {
+  "category": "حلويات",
+  "nameAr": "كيكة الجزر",
+  "nameEn": "Carrot Cake",
+  "price": 130,
+  "featured": false
+ },
+ {
+  "category": "حلويات",
+  "nameAr": "كيكة فولكانو النوتيلا",
+  "nameEn": "Nutella Volcano Cake",
+  "price": 140,
+  "featured": false
+ },
+ {
+  "category": "حلويات",
+  "nameAr": "براوني الشوكولاتة",
+  "nameEn": "Chocolate Brownie",
+  "price": 100,
+  "featured": false
+ },
+ {
+  "category": "حلويات",
+  "nameAr": "براوني جيرمان",
+  "nameEn": "German Brownie",
+  "price": 110,
+  "featured": false
+ },
+ {
+  "category": "حلويات",
+  "nameAr": "تشيز كيك اللوتس",
+  "nameEn": "Lotus Cheesecake",
+  "price": 140,
+  "featured": false
+ },
+ {
+  "category": "حلويات",
+  "nameAr": "تيراميسو",
+  "nameEn": "Tiramisu",
+  "price": 130,
+  "featured": false
+ },
+ {
+  "category": "حلويات",
+  "nameAr": "كيكة العسل",
+  "nameEn": "Honey Cake",
+  "price": 140,
+  "featured": false
+ },
+ {
+  "category": "حلويات",
+  "nameAr": "تريس ليشيس",
+  "nameEn": "Tres Leches",
+  "price": 150,
+  "featured": false
+ },
+ {
+  "category": "حلويات",
+  "nameAr": "تارت التفاح",
+  "nameEn": "Apple Tart",
+  "price": 130,
+  "featured": false
+ },
+ {
+  "category": "حلويات",
+  "nameAr": "تارت الليمون والتوت",
+  "nameEn": "Lemon Raspberry Tart",
+  "price": 110,
+  "featured": false
+ },
+ {
+  "category": "حلويات",
+  "nameAr": "ميلفه بالسكر",
+  "nameEn": "Sugar Millefeuille",
+  "price": 95,
+  "featured": false
+ },
+ {
+  "category": "حلويات",
+  "nameAr": "تارت الشوكولاتة والبندق",
+  "nameEn": "Hazelnut Chocolate Tart",
+  "price": 110,
+  "featured": false
+ },
+ {
+  "category": "حلويات",
+  "nameAr": "ميلفه التوت",
+  "nameEn": "Raspberry Millefeuille",
+  "price": 100,
+  "featured": false
+ },
+ {
+  "category": "حلويات",
+  "nameAr": "ريد فيلفت",
+  "nameEn": "Red Velvet",
+  "price": 130,
+  "featured": false
+ },
+ {
+  "category": "حلويات",
+  "nameAr": "كرات كيك الشوكولاتة",
+  "nameEn": "Chocolate Cake Balls",
+  "price": 70,
+  "featured": false
+ },
+ {
+  "category": "ساندويتشات",
+  "nameAr": "كلوب تشيف ساندويتش",
+  "nameEn": "Club Chief Sandwich",
+  "price": 160,
+  "featured": false
+ },
+ {
+  "category": "ساندويتشات",
+  "nameAr": "ساندويتش تونة",
+  "nameEn": "Tuna Sandwich",
+  "price": 150,
+  "featured": false
+ },
+ {
+  "category": "ساندويتشات",
+  "nameAr": "باجيت دجاج مدخن",
+  "nameEn": "Smoked Chicken Baguette",
+  "price": 160,
+  "featured": false
+ },
+ {
+  "category": "ساندويتشات",
+  "nameAr": "فوكاشيا حلومي",
+  "nameEn": "Focaccia Halloumi Sandwich",
+  "price": 150,
+  "featured": false
+ },
+ {
+  "category": "ساندويتشات",
+  "nameAr": "بيجل سلمون مدخن",
+  "nameEn": "Smoked Salmon Bagel",
+  "price": 275,
+  "featured": false
+ },
+ {
+  "category": "ساندويتشات",
+  "nameAr": "ساندويتش دجاج سويت شيلي",
+  "nameEn": "Chicken Sweet Chilli Sandwich",
+  "price": 150,
+  "featured": false
+ },
+ {
+  "category": "ساندويتشات",
+  "nameAr": "ساندويتش دجاج تندوري",
+  "nameEn": "Chicken Tandoori Sandwich",
+  "price": 150,
+  "featured": false
+ },
+ {
+  "category": "ساندويتشات",
+  "nameAr": "ساندويتش دجاج مكسيكي",
+  "nameEn": "Mexican Chicken Sandwich",
+  "price": 160,
+  "featured": false
+ },
+ {
+  "category": "ساندويتشات",
+  "nameAr": "راب كيساديا دجاج",
+  "nameEn": "Chicken Quesadilla Wrap",
+  "price": 150,
+  "featured": false
+ },
+ {
+  "category": "ساندويتشات",
+  "nameAr": "راب كيساديا دجاج حار",
+  "nameEn": "Spicy Chicken Quesadilla Wrap",
+  "price": 150,
+  "featured": false
+ },
+ {
+  "category": "سلطات",
+  "nameAr": "سلطة سيزر بالدجاج",
+  "nameEn": "Chicken Caesar Salad",
+  "price": 160,
+  "featured": false
+ },
+ {
+  "category": "سلطات",
+  "nameAr": "سلطة تونة",
+  "nameEn": "Tuna Salad",
+  "price": 150,
+  "featured": false
+ },
+ {
+  "category": "كوكيز",
+  "nameAr": "كوكيز كيت كات",
+  "nameEn": "KitKat Cookies",
+  "price": 80,
+  "featured": false
+ },
+ {
+  "category": "كوكيز",
+  "nameAr": "كوكيز الشوفان",
+  "nameEn": "Oatmeal Cookies",
+  "price": 80,
+  "featured": false
+ },
+ {
+  "category": "كوكيز",
+  "nameAr": "سنيكرز كوكيز",
+  "nameEn": "Snickers Cookies",
+  "price": 80,
+  "featured": false
+ },
+ {
+  "category": "كوكيز",
+  "nameAr": "كوكيز اللوتس",
+  "nameEn": "Lotus Cookies",
+  "price": 80,
+  "featured": false
+ },
+ {
+  "category": "كوكيز",
+  "nameAr": "كوكيز برقائق الشوكولاتة",
+  "nameEn": "Chocolate Chip Cookies",
+  "price": 90,
+  "featured": false
+ },
+ {
+  "category": "كوكيز",
+  "nameAr": "كوكيز الشوكولاتة لافا",
+  "nameEn": "Chocolate Lava Cookies",
+  "price": 90,
+  "featured": false
+ },
+ {
+  "category": "شاي وعصير",
+  "nameAr": "شاي إفطار إنجليزي",
+  "nameEn": "English Breakfast Tea",
+  "price": 75,
+  "featured": false
+ },
+ {
+  "category": "شاي وعصير",
+  "nameAr": "شاي إيرل جراي",
+  "nameEn": "Earl Grey Tea",
+  "price": 75,
+  "featured": false
+ },
+ {
+  "category": "شاي وعصير",
+  "nameAr": "شاي أخضر بالنعناع",
+  "nameEn": "Green Mint Tea",
+  "price": 75,
+  "featured": false
+ },
+ {
+  "category": "شاي وعصير",
+  "nameAr": "عصير برتقال",
+  "nameEn": "Orange Juice",
+  "price": 100,
+  "featured": false
+ },
+ {
+  "category": "شاي وعصير",
+  "nameAr": "عصير مانجو",
+  "nameEn": "Mango Juice",
+  "price": 100,
+  "featured": false
+ },
+ {
+  "category": "شاي وعصير",
+  "nameAr": "عصير فراولة",
+  "nameEn": "Strawberry Juice",
+  "price": 100,
+  "featured": false
+ },
+ {
+  "category": "مشروبات غازية",
+  "nameAr": "ريد بول كلاسيك",
+  "nameEn": "Red Bull Classic",
+  "price": 100,
+  "featured": false
+ },
+ {
+  "category": "مشروبات غازية",
+  "nameAr": "ريد بول خالي من السكر",
+  "nameEn": "Red Bull Sugar Free",
+  "price": 100,
+  "featured": false
+ },
+ {
+  "category": "مشروبات غازية",
+  "nameAr": "ريد بول وايت إديشن",
+  "nameEn": "Red Bull White Edition",
+  "price": 100,
+  "featured": false
+ },
+ {
+  "category": "مشروبات غازية",
+  "nameAr": "مياه معدنية",
+  "nameEn": "Mineral Water",
+  "price": 25,
+  "featured": false
+ },
+ {
+  "category": "مشروبات غازية",
+  "nameAr": "شيبس ملح البحر",
+  "nameEn": "Raw Sea Salt Chips",
+  "price": 30,
+  "featured": false
+ }
+]
