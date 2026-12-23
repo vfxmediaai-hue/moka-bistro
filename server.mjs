@@ -1,7 +1,9 @@
 // Moka Bistro QR Ordering — standalone server (no Muse, no dependencies).
 // Node >= 18. Serves the built client from ./public, keeps data in
 // ./data/db.json, pushes realtime order events over SSE (/api/events),
-// and parses Arabic voice orders locally (parser.mjs).
+// parses Arabic voice orders locally (parser.mjs), and sends Web Push
+// lock-screen notifications to the customer on status changes (push.mjs,
+// service worker in public/sw.js).
 //
 // NOTE (owner's choice): there is NO cashier PIN. Anyone who has the link
 // can open the cashier view and manage orders/menu/promos. Keep the link
@@ -12,6 +14,9 @@ import { join, dirname, extname, normalize as normPath } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { parseVoiceOrder } from "./parser.mjs";
+import {
+  generateVapidKeys, normalizeSubscription, orderPushPayload, sendPush,
+} from "./push.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -42,6 +47,7 @@ function seedDb() {
     menu: menuSeed.map((m, i) => ({ id: i + 1, ...m, available: true, sort: i })),
     promos: PROMO_SEED.map((p, i) => ({ id: i + 1, ...p, linkUrl: IG, sort: i, active: true })),
     orders: [],
+    pushSubs: [],
     nextMenuId: menuSeed.length + 1,
     nextPromoId: PROMO_SEED.length + 1,
     nextOrderId: 1,
@@ -50,8 +56,51 @@ function seedDb() {
 let db;
 try { db = existsSync(DB_FILE) ? JSON.parse(readFileSync(DB_FILE, "utf8")) : seedDb(); }
 catch { db = seedDb(); }
+if (!Array.isArray(db.pushSubs)) db.pushSubs = [];
 const save = () => writeFileSync(DB_FILE, JSON.stringify(db));
 save();
+
+/* ---------- Web Push (lock-screen notifications) ----------
+   VAPID keys: env vars win when set; otherwise generated once and kept in
+   data/db.json so subscriptions survive restarts. The private key is
+   never sent to any client — only the public key (applicationServerKey).
+   NOTE: on Render's free plan the disk is ephemeral, so a redeploy can
+   reset db.json (new VAPID keys = old subscriptions die; customers just
+   tap «فعّل إشعارات الطلب» again on their next order). Setting
+   VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY in Render env makes keys stable. */
+const VAPID_SUBJECT = process.env.VAPID_SUBJECT
+  || "https://www.instagram.com/mokabistroegypt/";
+function vapidKeys() {
+  if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+    return { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
+  }
+  if (!db.vapid?.publicKey || !db.vapid?.privateKey) {
+    db.vapid = generateVapidKeys();
+    save();
+  }
+  return db.vapid;
+}
+vapidKeys(); // generate + persist on first boot, not on first customer
+
+/* Send the status push to every device subscribed to this order.
+   Dead subscriptions (404/410 from the push service) are deleted.
+   Never throws: a push failure must not break the cashier's tap. */
+async function sendOrderPush(order, status) {
+  const subs = db.pushSubs.filter((x) => x.orderId === order.id);
+  if (!subs.length) return;
+  const payload = orderPushPayload(order, status);
+  const results = await Promise.all(subs.map(async (sub) => ({
+    sub,
+    result: await sendPush(
+      { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+      payload, vapidKeys(), VAPID_SUBJECT),
+  })));
+  const gone = new Set(results.filter((r) => r.result.gone).map((r) => r.sub.endpoint));
+  if (gone.size) {
+    db.pushSubs = db.pushSubs.filter((x) => !(x.orderId === order.id && gone.has(x.endpoint)));
+    save();
+  }
+}
 
 /* ---------- realtime (SSE) ---------- */
 const listeners = new Set();
@@ -168,7 +217,54 @@ async function api(req, res, path) {
       if (!o || !STATUSES.includes(a.status)) return fail(res, "طلب غير موجود");
       o.status = a.status; o.updatedAt = new Date().toISOString();
       save(); broadcast("order:status");
+      /* Lock-screen push to the customer's phone (even with the page
+         closed) on every cashier move after the order is received. */
+      if (["preparing", "ready", "picked", "cancelled"].includes(a.status)) {
+        await sendOrderPush(o, a.status);
+      }
       return json(res, 200, { ok: true });
+    }
+
+    /* Customer enables lock-screen push for their order: the page sends
+       the PushManager subscription + the order's tracking token (proof
+       the order is theirs). notify=true (the enable tap) also sends one
+       confirmation push so the customer sees it land. */
+    case "/api/push/public-key":
+      return json(res, 200, { publicKey: vapidKeys().publicKey });
+    case "/api/push/subscribe": {
+      const order = db.orders.find((x) => x.id === Number(a.orderId));
+      if (!order || String(a.trackingToken ?? "") !== order.trackingToken) {
+        return fail(res, "طلب غير موجود", 403);
+      }
+      const sub = normalizeSubscription(a.subscription, {
+        allowLocal: process.env.MOKA_PUSH_ALLOW_LOCAL === "1",
+      });
+      if (!sub) return fail(res, "اشتراك الإشعارات غير صالح — حدّث الصفحة وحاول تاني");
+      const existing = db.pushSubs.find(
+        (x) => x.orderId === order.id && x.endpoint === sub.endpoint);
+      if (existing) {
+        existing.p256dh = sub.keys.p256dh; existing.auth = sub.keys.auth;
+      } else {
+        db.pushSubs.push({
+          orderId: order.id, endpoint: sub.endpoint,
+          p256dh: sub.keys.p256dh, auth: sub.keys.auth,
+          createdAt: new Date().toISOString(),
+        });
+      }
+      save();
+      let notified = false;
+      if (a.notify === true) {
+        const result = await sendPush(sub, orderPushPayload(order, "enabled"),
+          vapidKeys(), VAPID_SUBJECT);
+        notified = result.ok;
+        if (result.gone) {
+          db.pushSubs = db.pushSubs.filter(
+            (x) => !(x.orderId === order.id && x.endpoint === sub.endpoint));
+          save();
+          return fail(res, "اشتراك الإشعارات انتهى — دوس «فعّل إشعارات الطلب» تاني", 410);
+        }
+      }
+      return json(res, 200, { ok: true, notified });
     }
 
     case "/api/menu/update": {
@@ -267,6 +363,7 @@ const MIME = {
   ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
   ".webp": "image/webp", ".mp4": "video/mp4", ".webm": "video/webm",
   ".mp3": "audio/mpeg", ".svg": "image/svg+xml", ".ico": "image/x-icon",
+  ".webmanifest": "application/manifest+json",
 };
 function serveFile(req, res, file) {
   const st = statSync(file);
@@ -284,7 +381,11 @@ function serveFile(req, res, file) {
     createReadStream(file, { start, end }).pipe(res);
     return;
   }
-  res.writeHead(200, { "content-type": type, "cache-control": cache, "content-length": st.size });
+  const headers = { "content-type": type, "cache-control": cache, "content-length": st.size };
+  /* Service worker at the root: allow it to control the whole origin and
+     never let a phone cache a stale worker. */
+  if (file.endsWith("sw.js")) headers["service-worker-allowed"] = "/";
+  res.writeHead(200, headers);
   createReadStream(file).pipe(res);
 }
 

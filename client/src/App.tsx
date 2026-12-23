@@ -934,7 +934,29 @@ function CustomerView({ onCashier }: { onCashier: () => void }) {
   const [myOrders, setMyOrders] = useState<{ id: number; token: string }[]>(() => {
     try { return JSON.parse(localStorage.getItem("moka-my-orders") ?? "[]") as { id: number; token: string }[]; } catch { return []; }
   });
-  const [tracking, setTracking] = useState<{ id: number; token: string } | null>(null);
+  /* Opened from a lock-screen push (/?track=1): land straight on the
+     customer's latest order tracking. */
+  const [tracking, setTracking] = useState<{ id: number; token: string } | null>(() => {
+    try {
+      if (new URLSearchParams(window.location.search).get("track") === "1") {
+        const mine = JSON.parse(localStorage.getItem("moka-my-orders") ?? "[]") as { id: number; token: string }[];
+        return mine[0] ?? null;
+      }
+    } catch { /* private mode */ }
+    return null;
+  });
+  /* Notification tapped while the app is already open: the service worker
+     focuses this window and asks for the tracking screen. */
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      if ((event.data as { type?: string } | null)?.type === "moka-track") {
+        setTracking((current) => current ?? myOrders[0] ?? null);
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [myOrders]);
   /* Hero background reel: poster only when the viewer prefers reduced motion */
   const [reduceMotion, setReduceMotion] = useState(
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -2019,6 +2041,182 @@ function VoiceOrderSheet({ onClose, onApply, initialText = "" }: {
 }
 
 /* ============================== TRACKING ============================== */
+/* ===== Web Push: lock-screen notifications for the customer's order =====
+   Owner (2026-12-23): «عايز PUSH NOTIFICATION توصل للعميل حتى وهو قافل
+   LOCK SCREEN ON MOBILE». The customer taps «فعّل إشعارات الطلب» here on
+   the tracking screen (permission is only ever requested on that tap),
+   the page registers sw.js + subscribes with PushManager (VAPID public
+   key from the server), and the subscription is stored server-side tied
+   to this order. From then on every cashier status change (بيتحضّر /
+   جاهز / اتسلّم / اتلغى) arrives as a real push on the lock screen, even
+   with the page closed. iOS only allows this from an installed home-
+   screen app (16.4+), so iPhone customers get add-to-home-screen steps. */
+type PushState = "checking" | "idle" | "working" | "enabled" | "denied" | "unsupported" | "ios" | "error";
+function urlBase64ToUint8Array(base64: string): Uint8Array {
+  const padding = "=".repeat((4 - (base64.length % 4)) % 4);
+  const raw = atob((base64 + padding).replace(/-/g, "+").replace(/_/g, "/"));
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+function isIosDevice(): boolean {
+  return /iphone|ipad|ipod/i.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+function isStandaloneApp(): boolean {
+  return window.matchMedia("(display-mode: standalone)").matches
+    || (navigator as unknown as { standalone?: boolean }).standalone === true;
+}
+function pushSupported(): boolean {
+  return window.isSecureContext
+    && "serviceWorker" in navigator
+    && "PushManager" in window
+    && "Notification" in window;
+}
+
+function PushEnable({ tracking, orderId }: {
+  tracking: { id: number; token: string }; orderId: number;
+}) {
+  const [state, setState] = useState<PushState>("checking");
+  const [message, setMessage] = useState("");
+
+  /* On open: classify the device, and if this browser already granted
+     permission + holds a subscription, quietly tie it to this order too
+     (same phone, new order — no need to tap again). */
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (isIosDevice() && !isStandaloneApp()) { if (!cancelled) setState("ios"); return; }
+      if (!pushSupported()) { if (!cancelled) setState("unsupported"); return; }
+      if (Notification.permission === "denied") { if (!cancelled) setState("denied"); return; }
+      if (Notification.permission === "granted") {
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          const sub = reg ? await reg.pushManager.getSubscription() : null;
+          if (sub) {
+            const json = sub.toJSON();
+            if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
+              await api.subscribePush({
+                orderId: tracking.id, trackingToken: tracking.token, notify: false,
+                subscription: { endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } },
+              });
+              if (!cancelled) {
+                setState("enabled");
+                setMessage("إشعارات الطلب شغالة على الموبايل ده — هتوصلك على شاشة القفل مع كل تغيير في حالة الطلب.");
+              }
+              return;
+            }
+          }
+        } catch { /* fall through to the enable button */ }
+      }
+      if (!cancelled) setState("idle");
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tracking.id]);
+
+  const enable = async () => {
+    setState("working"); setMessage("");
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") { setState("denied"); return; }
+      const reg = await navigator.serviceWorker.register("sw.js");
+      /* Wait until the worker is active before subscribing (first visit
+         it is still installing). */
+      const worker = reg.active ?? reg.waiting ?? reg.installing;
+      if (worker && worker.state !== "activated") {
+        await new Promise<void>((resolve) => {
+          const timer = window.setTimeout(resolve, 8000);
+          worker.addEventListener("statechange", () => {
+            if (worker.state === "activated") { window.clearTimeout(timer); resolve(); }
+          });
+        });
+      }
+      const { publicKey } = await api.getPushPublicKey({});
+      const applicationServerKey = urlBase64ToUint8Array(publicKey);
+      let sub = await reg.pushManager.getSubscription();
+      if (sub) {
+        /* A subscription made under an older VAPID key can never receive
+           from this server again — replace it. */
+        const existing = sub.options.applicationServerKey;
+        const same = existing
+          && new Uint8Array(existing).length === applicationServerKey.length
+          && new Uint8Array(existing).every((b, i) => b === applicationServerKey[i]);
+        if (!same) { await sub.unsubscribe().catch(() => false); sub = null; }
+      }
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: applicationServerKey as BufferSource,
+        });
+      }
+      const json = sub.toJSON();
+      if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
+        throw new Error("incomplete subscription");
+      }
+      const { notified } = await api.subscribePush({
+        orderId: tracking.id, trackingToken: tracking.token, notify: true,
+        subscription: { endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } },
+      });
+      setState("enabled");
+      setMessage(notified
+        ? "اتفعّلت! بعتنا إشعار تجريبي دلوقتي — وبعده هيوصلك إشعار على شاشة القفل لما طلبك يتحضّر ويجهز، حتى لو قفلت الصفحة أو الموبايل."
+        : "اتفعّلت! هيوصلك إشعار على شاشة القفل لما طلبك يتحضّر ويجهز، حتى لو قفلت الصفحة أو الموبايل.");
+    } catch {
+      setState("error");
+      setMessage("ما قدرناش نفعّل الإشعارات من هنا. افتح رابط الكافيه في متصفح Chrome على الموبايل وحاول تاني، أو سيب الصفحة دي مفتوحة وهننبّهك هنا أول ما طلبك يجهز.");
+    }
+  };
+
+  return (
+    <div className="mt-5 bg-[var(--surface2)] border-2 border-[var(--green)] rounded-[1.6rem] px-5 py-4 text-center">
+      <p className="font-black text-lg text-[var(--green-deep)] flex items-center justify-center gap-2">
+        <FlatIcon name="bell" className="w-6 h-6" />
+        إشعارات على شاشة القفل <En className="text-[9px] opacity-75 whitespace-nowrap shrink-0">Lock-screen push</En>
+      </p>
+      {state === "enabled" ? (
+        <p className="mt-2 font-bold text-[var(--green-deep)]" role="status">
+          <FlatIcon name="check" className="w-5 h-5 inline-block align-[-3px]" /> {message}
+        </p>
+      ) : state === "ios" ? (
+        <div className="mt-2 font-bold text-[var(--brown)] text-start leading-relaxed">
+          <p>على الآيفون، الإشعارات بتشتغل بس بعد ما تضيف موكا للشاشة الرئيسية:</p>
+          <ol className="list-decimal ps-6 mt-1.5 space-y-1">
+            <li>دوس زرار المشاركة <span dir="ltr" className="font-black">Share</span> تحت في Safari</li>
+            <li>اختار «إضافة إلى الشاشة الرئيسية» <span dir="ltr" className="font-black">Add to Home Screen</span></li>
+            <li>افتح موكا من الأيقونة الجديدة، واطلب، ودوس «فعّل إشعارات الطلب»</li>
+          </ol>
+          <p className="mt-1.5">لحد ما تعمل كده، سيب الصفحة دي مفتوحة وهننبّهك هنا أول ما طلبك #{orderId} يجهز.</p>
+        </div>
+      ) : state === "denied" ? (
+        <p className="mt-2 font-bold text-[var(--brown)]" role="status">
+          الإشعارات مقفولة للموقع ده من إعدادات المتصفح. فعّلها من إعدادات الموقع
+          (<span dir="ltr" className="font-black">Site settings ← Notifications ← Allow</span>)
+          وبعدين ارجع دوس «فعّل إشعارات الطلب». لحد ما تعمل كده سيب الصفحة مفتوحة وهننبّهك هنا.
+        </p>
+      ) : state === "unsupported" ? (
+        <p className="mt-2 font-bold text-[var(--brown)]" role="status">
+          المتصفح ده ما بيدعمش إشعارات شاشة القفل. افتح رابط الكافيه في Chrome على أندرويد،
+          أو على آيفون ضيف موكا للشاشة الرئيسية وافتحها من الأيقونة. لحد ما تعمل كده سيب الصفحة
+          دي مفتوحة وهننبّهك هنا أول ما طلبك #{orderId} يجهز.
+        </p>
+      ) : (
+        <>
+          <p className="mt-1.5 font-bold text-[var(--brown)]">
+            فعّلها وهيوصلك إشعار على موبايلك لما طلبك يتحضّر ويجهز للاستلام — حتى لو قفلت الصفحة أو الموبايل نفسه.
+          </p>
+          <button type="button" onClick={() => void enable()} disabled={state === "working" || state === "checking"}
+            aria-label="فعّل إشعارات الطلب على شاشة القفل"
+            className="mt-3 w-full bg-[var(--green-deep)] text-white font-black text-lg py-4 rounded-full shadow-xl shadow-green-300/50 active:scale-95 transition disabled:opacity-60">
+            {state === "working" ? "بنفعّل الإشعارات…" : <>فعّل إشعارات الطلب <En className="text-[10px] opacity-85">Enable push</En></>}
+          </button>
+          {state === "error" && <p className="mt-2.5 font-bold text-[var(--brand-red)]" role="alert">{message}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
 function TrackingView({ tracking, onBack }: { tracking: { id: number; token: string }; onBack: () => void }) {
   const q = useQuery({
     queryKey: ["orders", "mine", tracking.id],
@@ -2208,14 +2406,10 @@ function TrackingView({ tracking, onBack }: { tracking: { id: number; token: str
               </div>
             </div>
 
-            {"Notification" in window && Notification.permission === "default" && (
-              <button type="button" onClick={() => Notification.requestPermission()}
-                className="mt-5 w-full bg-[var(--green-deep)] text-white font-extrabold py-3.5 rounded-full"> فعّل إشعار «طلبك جاهز» · <En className="text-[10px]">Notify me</En>
-              </button>
-            )}
+            <PushEnable tracking={tracking} orderId={order.id} />
             <p className="mt-4 text-center text-xs font-semibold text-[var(--dim)] flex items-center justify-center gap-1.5">
               <span aria-hidden className="anim-pulse-ring inline-block w-2.5 h-2.5 rounded-full bg-[var(--green-bright)]" />
-              متصل لحظياً بالكاشير — الحالة بتتحدّث لوحدها، سيب الصفحة مفتوحة وهننبّهك أول ما يجهز
+              متصل لحظياً بالكاشير — الحالة بتتحدّث لوحدها هنا، والإشعارات بتوصلك على شاشة القفل لو فعّلتها
               <En className="text-[8px]">Live</En>
             </p>
           </div>

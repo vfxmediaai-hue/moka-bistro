@@ -7,3 +7,15 @@ services:
     buildCommand: "echo built client is included"
     startCommand: "node server.mjs"
     healthCheckPath: /healthz
+    # Web Push (lock-screen notifications) works with zero config: the
+    # server generates VAPID keys on first boot and keeps them in
+    # data/db.json. On the free plan the disk is ephemeral, so a redeploy
+    # resets the keys and old subscriptions die (customers re-tap
+    # «فعّل إشعارات الطلب» on their next order). To keep keys stable
+    # across redeploys, set these two env vars in the Render dashboard
+    # (generate a pair once with: node -e "import('./push.mjs').then(m=>console.log(m.generateVapidKeys()))"):
+    # envVars:
+    #   - key: VAPID_PUBLIC_KEY
+    #     sync: false
+    #   - key: VAPID_PRIVATE_KEY
+    #     sync: false
