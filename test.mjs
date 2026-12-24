@@ -8,6 +8,7 @@ import { createECDH, createDecipheriv, hkdfSync, randomBytes } from "node:crypto
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { parseVoiceOrder } from "./parser.mjs";
 
 const PORT = 3217;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -59,6 +60,122 @@ try {
   check("voice parse matches items+qty+note", voice.data?.items?.length === 2
     && voice.data.items[0].qty === 2 && voice.data.items[0].note.includes("سكر قليل"),
     JSON.stringify(voice.data));
+
+  /* ---- smart voice parser: 93 Egyptian utterances ----
+     aliases/fuzzy/quantities/notes/splits/corrections/clarifications
+     across every section (coffee, matcha, frappe, mojito, smoothie,
+     bakery, desserts, sandwiches, salads, cookies, tea, soft drinks) */
+  const voiceMenu = menu.data.items;
+  const voiceCase = function(text, exp, opt = {}) {
+  const r = parseVoiceOrder(text, voiceMenu);
+  let ok = r.items.length === exp.length && exp.every((e, idx) => {
+    const a = r.items[idx];
+    return a && a.nameAr === e[0] && a.qty === e[1] && (!e[2] || a.note.includes(e[2]));
+  });
+  if (opt.clar !== undefined) ok = ok && r.clarifications.length === opt.clar;
+  if (opt.clarHas) ok = ok && r.clarifications.some((c) => c.options.some((o) => o.nameAr === opt.clarHas));
+  if (opt.unmatchedHas) ok = ok && r.unmatched.includes(opt.unmatchedHas);
+  if (opt.suggHas) ok = ok && r.suggestions.some((x) => x.nameAr === opt.suggHas);
+  return { ok, r };
+}
+
+  const T = (text, exp, opt) => {
+    const { ok, r } = voiceCase(text, exp, opt);
+    check(`voice: ${text}`, ok, JSON.stringify(r));
+  };
+  T("عايز اتنين كابتشينو سكر قليل وواحد موهيتو فراولة",[["كابتشينو",2,"سكر قليل"],["موهيتو الفراولة",1]]);
+  T("اتنين لاتيه مثلج من غير ثلج وكيك ماتيلدا",[["لاتيه مثلج",2,"من غير ثلج"],["كيك ماتيلدا",1]]);
+  T("كابتشينو",[["كابتشينو",1]]);
+  T("عايز كابوتشينو",[["كابتشينو",1]]); // alias
+  T("عايز كابتشينوا سكر زياده",[["كابتشينو",1,"سكر زيادة"]]);
+  T("هات لاتي ساقع",[["لاتيه مثلج",1]]); // fuzzy? لاتي alias + temp
+  T("عايز ايس لاتيه",[["لاتيه مثلج",1]]);
+  T("لاتيه سخن",[["لاتيه",1]]);
+  T("ايس لاتيه سخن",[["لاتيه",1]]);
+  T("موكا ساقعه",[["موكا مثلجة",1]]);
+  T("هوت شوكلت",[["هوت شوكلت",1]]);
+  T("شوكولاته سخنه",[["هوت شوكلت",1]]);
+  T("كاكاو",[["هوت شوكلت",1]]);
+  T("اتنين كابتشينو واحد بسكر قليل وواحد من غير سكر",[["كابتشينو",1,"سكر قليل"],["كابتشينو",1,"من غير سكر"]]);
+  T("تلاته لاتيه واحد ساده وواحد مظبوط وواحد عالريحه",[["لاتيه",1,"من غير سكر"],["لاتيه",1,"مظبوط"],["لاتيه",1,"على الريحة"]]);
+  T("لا مش لاتيه، كابتشينو",[["كابتشينو",1]]);
+  T("عايز لاتيه لا مش لاتيه كابتشينو",[["كابتشينو",1]]);
+  T("بدل الكيك هات تشيز كيك لوتس",[["تشيز كيك اللوتس",1]]);
+  T("عايز موهيتو وكابتشينو شيل الموهيتو",[["كابتشينو",1]]);
+  T("كابتشينو وواحد زيه",[["كابتشينو",2]]);
+  T("لاتيه وواحد زيه بس ساقع",[["لاتيه",1],["لاتيه مثلج",1]]);
+  T("لاتيه وواحد زيه من غير سكر",[["لاتيه",1],["لاتيه",1,"من غير سكر"]]);
+  T("نص دسته كوكيز لوتس",[["كوكيز اللوتس",6]]);
+  T("دسته دونات لوتس",[["دونات اللوتس",12]]);
+  T("زوج كابتشينو",[["كابتشينو",2]]);
+  T("كابتشينو اتنين",[["كابتشينو",2]]);
+  T("كابتشينو ولاتيه كل واحد اتنين",[["كابتشينو",2],["لاتيه",2]]);
+  T("لاتيه وموهيتو اتنين من ده وواحد من ده",[["لاتيه",2],["كلاسيك موهيتو",1]]);
+  T("سكر قليل كابتشينو",[["كابتشينو",1,"سكر قليل"]]);
+  T("من غير ثلج ايس لاتيه",[["لاتيه مثلج",1,"من غير ثلج"]]);
+  T("كابتشينو دبل شوت لبن شوفان",[["كابتشينو",1,"دبل شوت"]]);
+  T("لاتيه كبير سكر مانو",[["لاتيه",1,"حجم كبير"]]);
+  T("امريكانو تقيل ساده",[["أمريكانو",1,"تقيل"]]);
+  T("قهوه فرنساوي مظبوط",[["قهوة فرنسي",1,"مظبوط"]]);
+  T("عايز قهوه",[],{clar:1,clarHas:"كابتشينو"});
+  T("عايز اسبريسو",[],{clar:1});
+  T("عايز ايس كوفي",[],{clar:1,clarHas:"لاتيه مثلج"});
+  T("عصير",[],{clar:1,clarHas:"عصير مانجو"});
+  T("حاجه حلوه",[],{clar:1});
+  T("عايز كيك",[],{clar:1,clarHas:"كيك ماتيلدا"});
+  T("ساندويتش",[],{clar:1});
+  T("سلطه",[],{clar:1,clarHas:"سلطة سيزر بالدجاج"});
+  T("كوكيز",[],{clar:1,clarHas:"كوكيز اللوتس"});
+  T("معجنات",[],{clar:1});
+  T("مشروب غازي",[],{clar:1,clarHas:"ريد بول كلاسيك"});
+  T("اتنين ساندويتش فراخ واحد سبايسي من غير بصل وواحد زياده جبنه متسخن",[],{clar:1});
+  T("سلطه سيزر من غير دريسنج وصوص على جنب",[["سلطة سيزر بالدجاج",1,"من غير دريسنج"]]);
+  T("تلاته كرواسون واحد بالشوكولاته واتنين ساده",[],{unmatchedHas:"كرواسون",suggHas:"دونات اللوتس"});
+  T("ساندويتش تونه من غير بصل وطماطم زياده جبنه متسخن",[["ساندويتش تونة",1,"من غير بصل"]]);
+  T("كلوب ساندويتش يتقطع نصين من غير مايونيز",[["كلوب تشيف ساندويتش",1,"يتقطع نصين"]]);
+  T("باجيت فراخ محمص من غير خس",[["باجيت دجاج مدخن",1,"محمّص"]]);
+  T("كيساديا فراخ سبايسي",[["راب كيساديا دجاج",1,"سبايسي"]]);
+  T("سلطه تونه ليمون وزيت زيتون ملح قليل",[["سلطة تونة",1,"ليمون"]]);
+  T("تشيزكيك لوتس",[["تشيز كيك اللوتس",1]]);
+  T("تشيز كيك توت",[["تشيز كيك التوت الأزرق",1]]);
+  T("تريسليشيس",[["تريس ليشيس",1]]);
+  T("ميلفيه",[["ميلفه بالسكر",1]]);
+  T("ريد فيلفت وواحد تيراميسو",[["ريد فيلفت",1],["تيراميسو",1]]);
+  T("ماتشا ايس",[["ماتشا مثلجة",1]]);
+  T("ماتشا فراوله",[["ماتشا كلاود فراولة",1]]);
+  T("فرابتشينو",[["قهوة فرابيه",1]]); T("فرابيه",[],{clar:1});
+  T("كراميل فرابيه كريمه زياده",[["كراميل فرابيه",1,"كريمة زيادة"]]);
+  T("موهيتو خوخ تلج قليل",[["موهيتو الخوخ",1,"ثلج قليل"]]);
+  T("سموذي فراوله",[["سموثي الفراولة",1]]);
+  T("عصير برتقان",[["عصير برتقال",1]]);
+  T("شاي اخضر",[["شاي أخضر بالنعناع",1]]);
+  T("شاي ايرل جراي",[["شاي إيرل جراي",1]]);
+  T("ريد بول",[["ريد بول كلاسيك",1]]);
+  T("ريد بول دايت",[["ريد بول خالي من السكر",1]]);
+  T("ازازه ميه وشيبس",[["مياه معدنية",1],["شيبس ملح البحر",1]]);
+  T("two cappuccino no sugar and one iced latte",[["كابتشينو",2,"من غير سكر"],["لاتيه مثلج",1]]);
+  T("one club sandwich toasted no onion extra cheese",[["كلوب تشيف ساندويتش",1,"محمّص"]]);
+  T("عايز كابتشينوو",[["كابتشينو",1]]); // fuzzy extra letter
+  T("عايز كبتشينو",[["كابتشينو",1]]); // missing ا fuzzy
+  T("عايز موهيتو فروله",[["موهيتو الفراولة",1]]); // misspell
+  T("عايز تشيز كيك لوتث",[["تشيز كيك اللوتس",1]]);
+  T("عايز لاتيهه مثلج",[["لاتيه مثلج",1]]);
+  T("عايز ساندوتش تونه",[["ساندويتش تونة",1]]); // fuzzy ساندوتش
+  T("عايز برجر",[],{unmatchedHas:"برجر",suggHas:"كلوب تشيف ساندويتش"});
+  T("عايز بيبسي",[],{suggHas:"ريد بول كلاسيك"});
+  T("خمسه كوكيز شوفان",[["كوكيز الشوفان",5]]);
+  T("كوكيز كيت كات اتنين",[["كوكيز كيت كات",2]]);
+  T("دونات شوكولاته سخنهولي",[["دونات الشوكولاتة بوسطن",1,"متسخّن"]]);
+  T("فلات وايت خفيف",[["فلات وايت",1,"خفيف"]]);
+  T("سبانش لاتيه ساقع",[["آيس سبانش لاتيه",1]]);
+  T("سولتد كراميل لاتيه",[["لاتيه الكراميل المملح",1]]);
+  T("بستاشيو لاتيه ايس",[["لاتيه الفستق المثلج",1]]);
+  T("وايت موكا فرابيه",[["وايت موكا فرابيه",1]]);
+  T("عايز حاجه ساقعه",[],{clar:1});
+  T("اتنين عصير مانجو وواحد عصير فراوله",[["عصير مانجو",2],["عصير فراولة",1]]);
+  T("بلاش سكر كابتشينو",[["كابتشينو",1,"من غير سكر"]]);
+  T("كابتشينو بلاش كريمه",[["كابتشينو",1,"من غير كريمة"]]);
+  T("لاتيه شيل الثلج",[["لاتيه",1]]); // شيل الثلج -> من غير ثلج? الثلج canon ثلج noun
 
   const placed = await call("/api/orders", {
     tableNo: 5, customerName: "اختبار", note: "",
@@ -137,7 +254,9 @@ try {
     && pushRequests.length === 1, JSON.stringify(subscribed.data));
   const enabledPush = decryptPush(pushRequests[0].body);
   check("confirmation push decrypts to Arabic enabled copy",
-    enabledPush.title.includes("اتفعّلت") && enabledPush.orderId === order.id
+    enabledPush.title.includes("إشعارات موكا شغالة")
+    && enabledPush.body.includes("كده هيوصلك تنبيه على شاشة موبايلك لما طلبك يجهز")
+    && enabledPush.orderId === order.id
     && enabledPush.url.includes("track=1"), JSON.stringify(enabledPush));
   check("push request carries VAPID auth + aes128gcm",
     /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=/.test(pushRequests[0].headers.authorization ?? "")
@@ -213,6 +332,20 @@ try {
   check("sw.js served with push + notificationclick handlers",
     sw.includes('addEventListener("push"') && sw.includes('addEventListener("notificationclick"')
     && sw.includes("showNotification"));
+  /* Strong on-screen notification: stays until tapped, re-alerts,
+     unique tag per order+status, big vibration, icon+badge, action. */
+  check("sw.js requireInteraction keeps notification on screen",
+    sw.includes("requireInteraction") && sw.includes('status !== "picked"'));
+  check("sw.js renotify + silent false + timestamp",
+    sw.includes("renotify: true") && sw.includes("silent: false")
+    && sw.includes("timestamp: Date.now()"));
+  check("sw.js tag unique per order+status",
+    sw.includes("moka-order-${data.orderId}-${status}"));
+  check("sw.js strong vibrate pattern",
+    sw.includes("vibrate: [200, 100, 200, 100, 400]"));
+  check("sw.js icon + badge + شوف طلبك action",
+    sw.includes('icon: "/icons/icon-192.png"') && sw.includes('badge: "/icons/icon-192.png"')
+    && sw.includes("شوف طلبك") && sw.includes("maxActions"));
   const manifest = await (await fetch(`${BASE}/manifest.webmanifest`)).json();
   check("manifest standalone + icons", manifest.display === "standalone"
     && manifest.icons?.length >= 2 && manifest.start_url === "/");
@@ -227,6 +360,13 @@ try {
     check(`bundle calls ${route}`, js.includes(route));
   }
   check("bundle has no Muse SDK action endpoint", !js.includes("createActionClient") && !js.includes("space-sdk"));
+  /* Centered post-order modal offering lock-screen notifications. */
+  check("bundle has centered enable-notifications modal copy",
+    js.includes("فعّل إشعارات الطلب عشان يوصلك تنبيه على شاشة الموبايل لما طلبك يجهز")
+    && js.includes("بعدين") && js.includes("إشعارات موكا شغالة")
+    && js.includes("لو سمعت صوت الإشعار ومشفتش الرسالة وانت قافل الشاشة"));
+  check("bundle has denied/iOS notification guidance",
+    js.includes("Site settings") && js.includes("Add to Home Screen"));
   const voiceClips = ["voice-order-open", "voice-order-review", "voice-order-retry",
     "voice-executing", "voice-preparing", "voice-ready", "voice-picked",
     "voice-cancelled", "voice-added", "voice-test"];
