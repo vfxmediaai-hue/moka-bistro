@@ -41,6 +41,10 @@ export type Promo = {
 };
 export type ParsedItem = {
   menuItemId: number; nameAr: string; price: number; qty: number; note: string;
+  confidence: number; split?: { qty: number; note: string }[];
+};
+export type VoiceClarification = {
+  phrase: string; question: string; options: ParsedItem[];
 };
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
@@ -88,7 +92,7 @@ export const api = {
     call<{ ok: boolean }>("/api/orders/status", args),
 
   parseVoiceOrder: (args: { text: string }) =>
-    call<{ items: ParsedItem[]; unmatched: string }>("/api/voice/parse", args),
+    call<{ items: ParsedItem[]; unmatched: string; clarifications: VoiceClarification[]; suggestions: ParsedItem[] }>("/api/voice/parse", args),
 
   updateMenuItem: (args: {
     id: number; nameAr?: string; nameEn?: string; category?: string;

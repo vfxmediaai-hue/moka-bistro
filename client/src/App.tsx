@@ -945,6 +945,11 @@ function CustomerView({ onCashier }: { onCashier: () => void }) {
     } catch { /* private mode */ }
     return null;
   });
+  /* The order the customer JUST confirmed: its tracking screen opens with
+     a centered «فعّل إشعارات الطلب» modal so the lock-screen alert is
+     offered at the exact moment it matters (owner 2026-12-23: «عايز
+     NOTIFICATION يظهر على الموبيل والشاشه تكون فيها الاشعار»). */
+  const [justPlacedId, setJustPlacedId] = useState<number | null>(null);
   /* Notification tapped while the app is already open: the service worker
      focuses this window and asks for the tracking screen. */
   useEffect(() => {
@@ -1008,7 +1013,8 @@ function CustomerView({ onCashier }: { onCashier: () => void }) {
     onSuccess: ({ order, trackingToken }) => {
       const mine = [{ id: order.id, token: trackingToken }, ...myOrders].slice(0, 10);
       setMyOrders(mine); localStorage.setItem("moka-my-orders", JSON.stringify(mine));
-      setCart({}); setItemNotes({}); setCartOpen(false); setNote(""); setTracking({ id: order.id, token: trackingToken });
+      setCart({}); setItemNotes({}); setCartOpen(false); setNote("");
+      setJustPlacedId(order.id); setTracking({ id: order.id, token: trackingToken });
       beep(2, 1046);
       /* «جاري التنفيذ» + order number + pay-at-cashier, spoken out loud */
       speakStatus(order);
@@ -1038,7 +1044,8 @@ function CustomerView({ onCashier }: { onCashier: () => void }) {
   const bestSeller = items.find((i) => i.nameAr === "قهوة فرابيه" && i.available) ?? featured[0];
 
   if (tracking !== null) {
-    return <TrackingView tracking={tracking} onBack={() => setTracking(null)} />;
+    return <TrackingView tracking={tracking} justPlaced={justPlacedId === tracking.id}
+      onBack={() => { setTracking(null); setJustPlacedId(null); }} />;
   }
 
   return (
@@ -1586,6 +1593,7 @@ function QtyControl({ qty, onChange, name }: { qty: number; onChange: (q: number
 
 /* ============================== VOICE ORDER ============================== */
 type ParsedItem = ApiResponse<typeof api, "parseVoiceOrder">["items"][number];
+type VoiceClarification = ApiResponse<typeof api, "parseVoiceOrder">["clarifications"][number];
 /* One recognition result: [0] is the best transcript; isFinal marks a
    settled segment (written into the order field in ink), while interim
    results are the words still being spoken (shown grey, live). */
@@ -1621,6 +1629,27 @@ function VoiceOrderSheet({ onClose, onApply, initialText = "" }: {
   );
   const [parsed, setParsed] = useState<ParsedItem[] | null>(null);
   const [unmatched, setUnmatched] = useState("");
+  /* Generic («قهوة»/«ساندويتش») or low-confidence mentions come back as
+     tappable choices instead of a wrong guess; unmatched words carry
+     the closest real menu suggestions. */
+  const [clarifications, setClarifications] = useState<VoiceClarification[]>([]);
+  const [suggestions, setSuggestions] = useState<ParsedItem[]>([]);
+  const pickOption = (opt: ParsedItem, clarIdx: number | null) => {
+    const rows: ParsedItem[] = opt.split?.length
+      ? opt.split.map((sp) => ({ ...opt, qty: sp.qty, note: sp.note, split: undefined }))
+      : [{ ...opt, split: undefined }];
+    setParsed((prev) => {
+      const next = [...(prev ?? [])];
+      for (const r of rows) {
+        const ex = next.find((x) => x.menuItemId === r.menuItemId && x.note === r.note);
+        if (ex) ex.qty = Math.min(20, ex.qty + r.qty); else next.push(r);
+      }
+      return next;
+    });
+    if (clarIdx !== null) setClarifications((prev) => prev.filter((_, xi) => xi !== clarIdx));
+    else setSuggestions([]);
+    setError("");
+  };
   const recRef = useRef<SpeechRec | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const micBtnRef = useRef<HTMLButtonElement>(null);
@@ -1644,7 +1673,9 @@ function VoiceOrderSheet({ onClose, onApply, initialText = "" }: {
       if (!listeningRef.current) setStatus("");
       setParsed(r.items);
       setUnmatched(r.unmatched);
-      if (r.items.length === 0) {
+      setClarifications(r.clarifications ?? []);
+      setSuggestions(r.suggestions ?? []);
+      if (r.items.length === 0 && !(r.clarifications?.length) && !(r.suggestions?.length)) {
         setError("معرفناش نلاقي أصناف من المنيو في كلامك — جرّب تقول اسم الصنف زي ما هو في المنيو، أو عدّل الكلام في الخانة فوق.");
         if (!listeningRef.current) playVoiceClip(CLIP_ORDER_RETRY);
       } else {
@@ -1706,7 +1737,7 @@ function VoiceOrderSheet({ onClose, onApply, initialText = "" }: {
   useEffect(() => {
     textValueRef.current = text;
     const trimmed = text.trim();
-    if (!trimmed) { setParsed(null); setUnmatched(""); lastParsedRef.current = ""; return; }
+    if (!trimmed) { setParsed(null); setUnmatched(""); setClarifications([]); setSuggestions([]); lastParsedRef.current = ""; return; }
     if (listening || trimmed.length < 3 || trimmed === lastParsedRef.current) return;
     const id = window.setTimeout(() => {
       lastParsedRef.current = trimmed;
@@ -1993,11 +2024,11 @@ function VoiceOrderSheet({ onClose, onApply, initialText = "" }: {
             {parse.isPending ? "بنفهم طلبك…" : "افهم طلبي دلوقتي · GOT IT"}
           </button>
 
-          {parsed && parsed.length > 0 && (
+          {((parsed && parsed.length > 0) || clarifications.length > 0 || suggestions.length > 0) && (
             <div className="anim-pop mt-6">
               <h4 className="font-black text-lg">ده اللي فهمناه <En className="text-[10px] text-[var(--brand-red)]">Here is your order</En> — راجعه وعدّل براحتك</h4>
               <div className="mt-3 space-y-3">
-                {parsed.map((p, i) => (
+                {(parsed ?? []).map((p, i) => (
                   <div key={`${p.menuItemId}-${i}`} className="bg-[var(--surface2)] border-2 border-[var(--wheat)]/60 rounded-3xl px-4 py-3">
                     <div className="flex items-center gap-3">
                       <div className="flex-1 min-w-0">
@@ -2020,15 +2051,41 @@ function VoiceOrderSheet({ onClose, onApply, initialText = "" }: {
                   </div>
                 ))}
               </div>
+              {clarifications.map((c, ci) => (
+                <div key={`${c.phrase}-${ci}`} className="mt-4 bg-amber-50 border-2 border-amber-200 rounded-3xl px-4 py-3.5">
+                  <p className="font-black text-amber-900">{c.question} <span className="text-amber-700/80 text-sm">دوس على اختيارك</span></p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {c.options.map((o) => (
+                      <button key={o.menuItemId} type="button" onClick={() => pickOption(o, ci)}
+                        aria-label={`اختار ${o.nameAr}`}
+                        className="bg-white border-2 border-[var(--green)] text-[var(--green-deep)] font-black text-sm px-4 py-2.5 rounded-full active:scale-95 transition">
+                        {o.qty > 1 ? `${o.qty}× ` : ""}{o.nameAr} · {o.price} جنيه{o.note ? ` (${o.note})` : ""}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
               {unmatched && (
-                <p className="mt-3 font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3"> الجزء ده مش في المنيو فمضفناهوش: «{unmatched}» — اختار بديل من المنيو لو تحب.
-                </p>
+                <div className="mt-3 font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3">
+                  <p>الجزء ده مش في المنيو فمضفناهوش: «{unmatched}»{suggestions.length ? " — أقرب حاجة عندنا:" : " — اختار بديل من المنيو لو تحب."}</p>
+                  {suggestions.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap gap-2">
+                      {suggestions.map((o) => (
+                        <button key={o.menuItemId} type="button" onClick={() => pickOption(o, null)}
+                          aria-label={`اختار ${o.nameAr} بدل ${unmatched}`}
+                          className="bg-white border-2 border-[var(--brand-red)] text-[var(--brand-red)] font-black text-sm px-4 py-2.5 rounded-full active:scale-95 transition">
+                          {o.nameAr} · {o.price} جنيه
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )}
               <div className="mt-4 flex items-center justify-between font-black text-lg">
                 <span>الإجمالي <En className="text-[10px] text-[var(--dim)]">Total</En></span><span className="price-pill text-2xl px-5 py-1.5">{total} جنيه</span>
               </div>
-              <button type="button" disabled={parsed.length === 0}
-                onClick={() => onApply(parsed)}
+              <button type="button" disabled={!parsed || parsed.length === 0}
+                onClick={() => parsed && onApply(parsed)}
                 className="mt-3 w-full bg-[var(--green-deep)] disabled:opacity-50 text-white font-black text-lg py-4 rounded-full shadow-xl shadow-green-300/60"> ضيف للسلة وراجع طلبك · <En className="text-[11px]">Add to cart</En>
               </button>
               <p className="mt-2.5 text-center text-sm font-semibold text-[var(--dim)]">مش هنبعت حاجة للكاشير غير لما تأكّد بنفسك من السلة</p>
@@ -2074,11 +2131,20 @@ function pushSupported(): boolean {
     && "Notification" in window;
 }
 
-function PushEnable({ tracking, orderId }: {
+function PushEnable({ tracking, orderId, promptModal = false }: {
   tracking: { id: number; token: string }; orderId: number;
+  /* Right after order confirmation: also offer enabling in a prominent
+     centered modal (owner 2026-12-23: «عايز NOTIFICATION يظهر على
+     الموبيل والشاشه تكون فيها الاشعار»). Permission is still only ever
+     requested on the customer's tap of the big enable button. */
+  promptModal?: boolean;
 }) {
   const [state, setState] = useState<PushState>("checking");
   const [message, setMessage] = useState("");
+  const [modalDismissed, setModalDismissed] = useState(false);
+  /* Enabled by a tap in THIS visit (vs quietly auto-tied): the modal then
+     confirms «إشعارات موكا شغالة ✓» instead of vanishing silently. */
+  const [justEnabled, setJustEnabled] = useState(false);
 
   /* On open: classify the device, and if this browser already granted
      permission + holds a subscription, quietly tie it to this order too
@@ -2102,7 +2168,7 @@ function PushEnable({ tracking, orderId }: {
               });
               if (!cancelled) {
                 setState("enabled");
-                setMessage("إشعارات الطلب شغالة على الموبايل ده — هتوصلك على شاشة القفل مع كل تغيير في حالة الطلب.");
+                setMessage("إشعارات الطلب شغالة على الموبايل ده ✓ — هيوصلك تنبيه على شاشة موبايلك مع كل تغيير في حالة الطلب.");
               }
               return;
             }
@@ -2154,70 +2220,182 @@ function PushEnable({ tracking, orderId }: {
       if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
         throw new Error("incomplete subscription");
       }
+      /* notify=true: the server immediately sends the test push
+         «إشعارات موكا شغالة ✅ كده هيوصلك تنبيه على شاشة موبايلك لما
+         طلبك يجهز» so the customer sees it land on the phone screen. */
       const { notified } = await api.subscribePush({
         orderId: tracking.id, trackingToken: tracking.token, notify: true,
         subscription: { endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } },
       });
       setState("enabled");
+      setJustEnabled(true);
       setMessage(notified
-        ? "اتفعّلت! بعتنا إشعار تجريبي دلوقتي — وبعده هيوصلك إشعار على شاشة القفل لما طلبك يتحضّر ويجهز، حتى لو قفلت الصفحة أو الموبايل."
-        : "اتفعّلت! هيوصلك إشعار على شاشة القفل لما طلبك يتحضّر ويجهز، حتى لو قفلت الصفحة أو الموبايل.");
+        ? "بعتنا إشعار تجريبي دلوقتي — شوفه على شاشة موبايلك. كده هيوصلك تنبيه لما طلبك يتحضّر ويجهز، حتى لو قفلت الصفحة أو الموبايل."
+        : "كده هيوصلك تنبيه على شاشة موبايلك لما طلبك يتحضّر ويجهز، حتى لو قفلت الصفحة أو الموبايل.");
     } catch {
       setState("error");
       setMessage("ما قدرناش نفعّل الإشعارات من هنا. افتح رابط الكافيه في متصفح Chrome على الموبايل وحاول تاني، أو سيب الصفحة دي مفتوحة وهننبّهك هنا أول ما طلبك يجهز.");
     }
   };
 
-  return (
-    <div className="mt-5 bg-[var(--surface2)] border-2 border-[var(--green)] rounded-[1.6rem] px-5 py-4 text-center">
-      <p className="font-black text-lg text-[var(--green-deep)] flex items-center justify-center gap-2">
-        <FlatIcon name="bell" className="w-6 h-6" />
-        إشعارات على شاشة القفل <En className="text-[9px] opacity-75 whitespace-nowrap shrink-0">Lock-screen push</En>
-      </p>
-      {state === "enabled" ? (
-        <p className="mt-2 font-bold text-[var(--green-deep)]" role="status">
-          <FlatIcon name="check" className="w-5 h-5 inline-block align-[-3px]" /> {message}
-        </p>
-      ) : state === "ios" ? (
-        <div className="mt-2 font-bold text-[var(--brown)] text-start leading-relaxed">
-          <p>على الآيفون، الإشعارات بتشتغل بس بعد ما تضيف موكا للشاشة الرئيسية:</p>
-          <ol className="list-decimal ps-6 mt-1.5 space-y-1">
-            <li>دوس زرار المشاركة <span dir="ltr" className="font-black">Share</span> تحت في Safari</li>
-            <li>اختار «إضافة إلى الشاشة الرئيسية» <span dir="ltr" className="font-black">Add to Home Screen</span></li>
-            <li>افتح موكا من الأيقونة الجديدة، واطلب، ودوس «فعّل إشعارات الطلب»</li>
-          </ol>
-          <p className="mt-1.5">لحد ما تعمل كده، سيب الصفحة دي مفتوحة وهننبّهك هنا أول ما طلبك #{orderId} يجهز.</p>
-        </div>
-      ) : state === "denied" ? (
-        <p className="mt-2 font-bold text-[var(--brown)]" role="status">
-          الإشعارات مقفولة للموقع ده من إعدادات المتصفح. فعّلها من إعدادات الموقع
-          (<span dir="ltr" className="font-black">Site settings ← Notifications ← Allow</span>)
-          وبعدين ارجع دوس «فعّل إشعارات الطلب». لحد ما تعمل كده سيب الصفحة مفتوحة وهننبّهك هنا.
-        </p>
-      ) : state === "unsupported" ? (
-        <p className="mt-2 font-bold text-[var(--brown)]" role="status">
-          المتصفح ده ما بيدعمش إشعارات شاشة القفل. افتح رابط الكافيه في Chrome على أندرويد،
-          أو على آيفون ضيف موكا للشاشة الرئيسية وافتحها من الأيقونة. لحد ما تعمل كده سيب الصفحة
-          دي مفتوحة وهننبّهك هنا أول ما طلبك #{orderId} يجهز.
-        </p>
-      ) : (
-        <>
-          <p className="mt-1.5 font-bold text-[var(--brown)]">
-            فعّلها وهيوصلك إشعار على موبايلك لما طلبك يتحضّر ويجهز للاستلام — حتى لو قفلت الصفحة أو الموبايل نفسه.
-          </p>
-          <button type="button" onClick={() => void enable()} disabled={state === "working" || state === "checking"}
-            aria-label="فعّل إشعارات الطلب على شاشة القفل"
-            className="mt-3 w-full bg-[var(--green-deep)] text-white font-black text-lg py-4 rounded-full shadow-xl shadow-green-300/50 active:scale-95 transition disabled:opacity-60">
-            {state === "working" ? "بنفعّل الإشعارات…" : <>فعّل إشعارات الطلب <En className="text-[10px] opacity-85">Enable push</En></>}
-          </button>
-          {state === "error" && <p className="mt-2.5 font-bold text-[var(--brand-red)]" role="alert">{message}</p>}
-        </>
-      )}
+  const iosGuidance = (
+    <div className="font-bold text-[var(--brown)] text-start leading-relaxed">
+      <p>على الآيفون، الإشعارات بتشتغل بس بعد ما تضيف موكا للشاشة الرئيسية:</p>
+      <ol className="list-decimal ps-6 mt-1.5 space-y-1">
+        <li>دوس زرار المشاركة <span dir="ltr" className="font-black">Share</span> تحت في Safari</li>
+        <li>اختار «إضافة إلى الشاشة الرئيسية» <span dir="ltr" className="font-black">Add to Home Screen</span></li>
+        <li>افتح موكا من الأيقونة الجديدة، واطلب، ودوس «فعّل إشعارات الطلب»</li>
+      </ol>
+      <p className="mt-1.5">لحد ما تعمل كده، سيب الصفحة دي مفتوحة وهننبّهك هنا أول ما طلبك #{orderId} يجهز.</p>
     </div>
+  );
+  const deniedGuidance = (
+    <div className="font-bold text-[var(--brown)] text-start leading-relaxed" role="status">
+      <p>الإشعارات مقفولة للموقع ده من إعدادات Chrome. فعّلها كده:</p>
+      <ol className="list-decimal ps-6 mt-1.5 space-y-1">
+        <li>دوس أيقونة القفل أو الإعدادات اللي جنب رابط الموقع فوق</li>
+        <li>اختار <span dir="ltr" className="font-black">Site settings</span> إعدادات الموقع</li>
+        <li>افتح <span dir="ltr" className="font-black">Notifications</span> الإشعارات واختار <span dir="ltr" className="font-black">Allow</span> سماح</li>
+        <li>ارجع هنا وحدّث الصفحة، وبعدين دوس «فعّل إشعارات الطلب»</li>
+      </ol>
+      <p className="mt-1.5">لحد ما تعمل كده سيب الصفحة مفتوحة وهننبّهك هنا أول ما طلبك يجهز.</p>
+    </div>
+  );
+  const unsupportedGuidance = (
+    <p className="font-bold text-[var(--brown)]" role="status">
+      المتصفح ده ما بيدعمش إشعارات شاشة الموبايل. افتح رابط الكافيه في Chrome على أندرويد،
+      أو على آيفون ضيف موكا للشاشة الرئيسية وافتحها من الأيقونة. لحد ما تعمل كده سيب الصفحة
+      دي مفتوحة وهننبّهك هنا أول ما طلبك #{orderId} يجهز.
+    </p>
+  );
+  /* Android hides notification CONTENT on the lock screen by default on
+     many phones (sound/vibration arrive, message doesn't). No website
+     can override that privacy setting — so after enabling, tell the
+     customer exactly where to flip it (owner's own phone test
+     2026-12-23: push arrived with sound, no visible message). */
+  const lockScreenHelp = (
+    <p className="mt-3 text-sm font-bold text-[var(--brown)] bg-[var(--surface2)] border border-[var(--wheat)] rounded-2xl px-4 py-3 leading-relaxed text-start">
+      لو سمعت صوت الإشعار ومشفتش الرسالة وانت قافل الشاشة: افتح إعدادات الموبايل
+      ← الإشعارات ← إشعارات شاشة القفل ← <span className="font-black">إظهار المحتوى</span>،
+      واتأكد إن إشعارات Chrome ظاهرة على شاشة القفل.
+    </p>
+  );
+  const enableButton = (big: boolean) => (
+    <button type="button" onClick={() => void enable()} disabled={state === "working" || state === "checking"}
+      aria-label="فعّل إشعارات الطلب على شاشة الموبايل"
+      className={`w-full bg-[var(--green-deep)] text-white font-black rounded-full shadow-xl shadow-green-300/50 active:scale-95 transition disabled:opacity-60 ${big ? "text-lg py-4" : "mt-3 text-lg py-4"}`}>
+      {state === "working" ? "بنفعّل الإشعارات…" : <>فعّل إشعارات الطلب <En className="text-[10px] opacity-85">Enable push</En></>}
+    </button>
+  );
+
+  /* Centered modal right after confirming the order. Hidden while still
+     classifying the device, and when notifications were already on
+     (auto-tied) — it only interrupts when there is something to decide,
+     or to confirm a fresh enable with ✓. */
+  const showModal = promptModal && !modalDismissed && state !== "checking"
+    && (state !== "enabled" || justEnabled);
+  /* In tall embedded webviews the fixed overlay spans the whole page
+     height, so bring the card itself into the visible center. On a real
+     phone browser the overlay is exactly the viewport and this is a
+     no-op. */
+  const modalCardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (showModal) modalCardRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [showModal]);
+
+  return (
+    <>
+      {showModal && (
+        <div className="fixed inset-0 z-[60] grid place-items-center p-4" role="dialog" aria-modal="true"
+          aria-label="فعّل إشعارات الطلب عشان يوصلك تنبيه على شاشة الموبايل لما طلبك يجهز">
+          <button type="button" aria-label="إغلاق" onClick={() => setModalDismissed(true)}
+            className="absolute inset-0 bg-black/60 backdrop-blur-[2px] cursor-default" />
+          <div ref={modalCardRef} className="anim-pop relative w-full max-w-sm bg-[var(--surface)] border-4 border-[var(--green)] rounded-[2rem] shadow-2xl px-5 py-5 text-center max-h-[92dvh] overflow-y-auto">
+            <span aria-hidden className={`anim-pulse-ring mx-auto grid place-items-center w-16 h-16 rounded-full text-white shadow-xl ${state === "enabled" ? "bg-[var(--green-deep)]" : "bg-[var(--brand-red)]"}`}>
+              <FlatIcon name={state === "enabled" ? "check" : "bell"} className="w-9 h-9" />
+            </span>
+            {state === "enabled" ? (
+              <>
+                <h2 className="headline-tight mt-4 text-2xl font-black text-[var(--green-deep)]">إشعارات موكا شغالة ✓</h2>
+                <p className="mt-2 font-bold text-[var(--brown)] leading-relaxed" role="status">{message}</p>
+                {lockScreenHelp}
+                <button type="button" onClick={() => setModalDismissed(true)}
+                  className="mt-5 w-full bg-[var(--green-deep)] text-white font-black text-xl py-4 rounded-full shadow-xl active:scale-95 transition">
+                  تمام <En className="text-[10px] opacity-85">Got it</En>
+                </button>
+              </>
+            ) : state === "ios" || state === "denied" || state === "unsupported" ? (
+              <>
+                <h2 className="headline-tight mt-4 text-2xl font-black text-[var(--brown)]">
+                  فعّل إشعارات الطلب <En className="text-[9px] opacity-70">Notifications</En>
+                </h2>
+                <p className="mt-1.5 font-bold text-[var(--brown)]">
+                  عشان يوصلك تنبيه على شاشة الموبايل لما طلبك يجهز
+                </p>
+                <div className="mt-3">{state === "ios" ? iosGuidance : state === "denied" ? deniedGuidance : unsupportedGuidance}</div>
+                <button type="button" onClick={() => setModalDismissed(true)}
+                  className="mt-5 w-full bg-[var(--green-deep)] text-white font-black text-xl py-4 rounded-full shadow-xl active:scale-95 transition">
+                  فهمت <En className="text-[10px] opacity-85">Got it</En>
+                </button>
+              </>
+            ) : (
+              <>
+                <h2 className="headline-tight mt-3 text-2xl leading-snug font-black text-[var(--brown)]">
+                  فعّل إشعارات الطلب عشان يوصلك تنبيه على شاشة الموبايل لما طلبك يجهز
+                </h2>
+                <p className="mt-2 font-bold text-[var(--brown)] leading-relaxed">
+                  طلبك <span className="price-pill text-sm">#{orderId}</span> وصل للكاشير.
+                  دوس الزرار واختار <span dir="ltr" className="font-black">Allow</span> سماح،
+                  وهيظهر إشعار على شاشة موبايلك أول ما يتحضّر ويجهز — حتى لو قفلت الصفحة أو الموبايل نفسه.
+                </p>
+                <div className="mt-4">{enableButton(true)}</div>
+                {state === "error" && <p className="mt-3 font-bold text-[var(--brand-red)]" role="alert">{message}</p>}
+                <button type="button" onClick={() => setModalDismissed(true)}
+                  className="mt-3 w-full bg-[var(--surface2)] border-2 border-[var(--border)] text-[var(--brown)] font-black text-lg py-3.5 rounded-full active:scale-95 transition">
+                  بعدين <En className="text-[10px] opacity-75">Later</En>
+                </button>
+                <p className="mt-3 text-sm font-bold text-[var(--dim)]">وما تنساش: ادفع عند الكاشير دلوقتي عشان يبدأ التحضير</p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="mt-5 bg-[var(--surface2)] border-2 border-[var(--green)] rounded-[1.6rem] px-5 py-4 text-center">
+        <p className="font-black text-lg text-[var(--green-deep)] flex items-center justify-center gap-2">
+          <FlatIcon name="bell" className="w-6 h-6" />
+          إشعارات على شاشة الموبايل <En className="text-[9px] opacity-75 whitespace-nowrap shrink-0">Lock-screen push</En>
+        </p>
+        {state === "enabled" ? (
+          <>
+            <p className="mt-2 font-bold text-[var(--green-deep)]" role="status">
+              <FlatIcon name="check" className="w-5 h-5 inline-block align-[-3px]" /> {message}
+            </p>
+            {lockScreenHelp}
+          </>
+        ) : state === "ios" ? (
+          <div className="mt-2">{iosGuidance}</div>
+        ) : state === "denied" ? (
+          <div className="mt-2">{deniedGuidance}</div>
+        ) : state === "unsupported" ? (
+          <div className="mt-2">{unsupportedGuidance}</div>
+        ) : (
+          <>
+            <p className="mt-1.5 font-bold text-[var(--brown)]">
+              فعّل إشعارات الطلب عشان يوصلك تنبيه على شاشة الموبايل لما طلبك يجهز — حتى لو قفلت الصفحة أو الموبايل نفسه.
+            </p>
+            {enableButton(false)}
+            {state === "error" && <p className="mt-2.5 font-bold text-[var(--brand-red)]" role="alert">{message}</p>}
+          </>
+        )}
+      </div>
+    </>
   );
 }
 
-function TrackingView({ tracking, onBack }: { tracking: { id: number; token: string }; onBack: () => void }) {
+function TrackingView({ tracking, justPlaced = false, onBack }: {
+  tracking: { id: number; token: string }; justPlaced?: boolean; onBack: () => void;
+}) {
   const q = useQuery({
     queryKey: ["orders", "mine", tracking.id],
     queryFn: () => api.getOrders({ tracking: [tracking], limit: 1 }),
@@ -2406,7 +2584,7 @@ function TrackingView({ tracking, onBack }: { tracking: { id: number; token: str
               </div>
             </div>
 
-            <PushEnable tracking={tracking} orderId={order.id} />
+            <PushEnable tracking={tracking} orderId={order.id} promptModal={justPlaced} />
             <p className="mt-4 text-center text-xs font-semibold text-[var(--dim)] flex items-center justify-center gap-1.5">
               <span aria-hidden className="anim-pulse-ring inline-block w-2.5 h-2.5 rounded-full bg-[var(--green-bright)]" />
               متصل لحظياً بالكاشير — الحالة بتتحدّث لوحدها هنا، والإشعارات بتوصلك على شاشة القفل لو فعّلتها
