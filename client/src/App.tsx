@@ -2108,6 +2108,10 @@ function VoiceOrderSheet({ onClose, onApply, initialText = "" }: {
    جاهز / اتسلّم / اتلغى) arrives as a real push on the lock screen, even
    with the page closed. iOS only allows this from an installed home-
    screen app (16.4+), so iPhone customers get add-to-home-screen steps. */
+/* Push modal + status card are ALWAYS deep green (#143d28) with white/
+   cream text in both color schemes (owner 2026-12-24: «الكلام غامق
+   عايزه ابيض» — brown text on the dark-mode green surface was
+   unreadable). Never put --brown/--dim/--green-deep text in here. */
 type PushState = "checking" | "idle" | "working" | "enabled" | "denied" | "unsupported" | "ios" | "error";
 function urlBase64ToUint8Array(base64: string): Uint8Array {
   const padding = "=".repeat((4 - (base64.length % 4)) % 4);
@@ -2239,7 +2243,7 @@ function PushEnable({ tracking, orderId, promptModal = false }: {
   };
 
   const iosGuidance = (
-    <div className="font-bold text-[var(--brown)] text-start leading-relaxed">
+    <div className="font-bold text-white text-start leading-relaxed">
       <p>على الآيفون، الإشعارات بتشتغل بس بعد ما تضيف موكا للشاشة الرئيسية:</p>
       <ol className="list-decimal ps-6 mt-1.5 space-y-1">
         <li>دوس زرار المشاركة <span dir="ltr" className="font-black">Share</span> تحت في Safari</li>
@@ -2250,7 +2254,7 @@ function PushEnable({ tracking, orderId, promptModal = false }: {
     </div>
   );
   const deniedGuidance = (
-    <div className="font-bold text-[var(--brown)] text-start leading-relaxed" role="status">
+    <div className="font-bold text-white text-start leading-relaxed" role="status">
       <p>الإشعارات مقفولة للموقع ده من إعدادات Chrome. فعّلها كده:</p>
       <ol className="list-decimal ps-6 mt-1.5 space-y-1">
         <li>دوس أيقونة القفل أو الإعدادات اللي جنب رابط الموقع فوق</li>
@@ -2262,7 +2266,7 @@ function PushEnable({ tracking, orderId, promptModal = false }: {
     </div>
   );
   const unsupportedGuidance = (
-    <p className="font-bold text-[var(--brown)]" role="status">
+    <p className="font-bold text-white" role="status">
       المتصفح ده ما بيدعمش إشعارات شاشة الموبايل. افتح رابط الكافيه في Chrome على أندرويد،
       أو على آيفون ضيف موكا للشاشة الرئيسية وافتحها من الأيقونة. لحد ما تعمل كده سيب الصفحة
       دي مفتوحة وهننبّهك هنا أول ما طلبك #{orderId} يجهز.
@@ -2274,7 +2278,7 @@ function PushEnable({ tracking, orderId, promptModal = false }: {
      customer exactly where to flip it (owner's own phone test
      2026-12-23: push arrived with sound, no visible message). */
   const lockScreenHelp = (
-    <p className="mt-3 text-sm font-bold text-[var(--brown)] bg-[var(--surface2)] border border-[var(--wheat)] rounded-2xl px-4 py-3 leading-relaxed text-start">
+    <p className="mt-3 text-sm font-bold text-white bg-white/10 border border-[#e3a72f]/70 rounded-2xl px-4 py-3 leading-relaxed text-start">
       لو سمعت صوت الإشعار ومشفتش الرسالة وانت قافل الشاشة: افتح إعدادات الموبايل
       ← الإشعارات ← إشعارات شاشة القفل ← <span className="font-black">إظهار المحتوى</span>،
       واتأكد إن إشعارات Chrome ظاهرة على شاشة القفل.
@@ -2310,14 +2314,14 @@ function PushEnable({ tracking, orderId, promptModal = false }: {
           aria-label="فعّل إشعارات الطلب عشان يوصلك تنبيه على شاشة الموبايل لما طلبك يجهز">
           <button type="button" aria-label="إغلاق" onClick={() => setModalDismissed(true)}
             className="absolute inset-0 bg-black/60 backdrop-blur-[2px] cursor-default" />
-          <div ref={modalCardRef} className="anim-pop relative w-full max-w-sm bg-[var(--surface)] border-4 border-[var(--green)] rounded-[2rem] shadow-2xl px-5 py-5 text-center max-h-[92dvh] overflow-y-auto">
+          <div ref={modalCardRef} className="anim-pop relative w-full max-w-sm bg-[#143d28] text-white border-4 border-[var(--green)] rounded-[2rem] shadow-2xl px-5 py-5 text-center max-h-[92dvh] overflow-y-auto">
             <span aria-hidden className={`anim-pulse-ring mx-auto grid place-items-center w-16 h-16 rounded-full text-white shadow-xl ${state === "enabled" ? "bg-[var(--green-deep)]" : "bg-[var(--brand-red)]"}`}>
               <FlatIcon name={state === "enabled" ? "check" : "bell"} className="w-9 h-9" />
             </span>
             {state === "enabled" ? (
               <>
-                <h2 className="headline-tight mt-4 text-2xl font-black text-[var(--green-deep)]">إشعارات موكا شغالة ✓</h2>
-                <p className="mt-2 font-bold text-[var(--brown)] leading-relaxed" role="status">{message}</p>
+                <h2 className="headline-tight mt-4 text-2xl font-black text-white">إشعارات موكا شغالة ✓</h2>
+                <p className="mt-2 font-bold text-[#fff8ec] leading-relaxed" role="status">{message}</p>
                 {lockScreenHelp}
                 <button type="button" onClick={() => setModalDismissed(true)}
                   className="mt-5 w-full bg-[var(--green-deep)] text-white font-black text-xl py-4 rounded-full shadow-xl active:scale-95 transition">
@@ -2326,10 +2330,10 @@ function PushEnable({ tracking, orderId, promptModal = false }: {
               </>
             ) : state === "ios" || state === "denied" || state === "unsupported" ? (
               <>
-                <h2 className="headline-tight mt-4 text-2xl font-black text-[var(--brown)]">
+                <h2 className="headline-tight mt-4 text-2xl font-black text-white">
                   فعّل إشعارات الطلب <En className="text-[9px] opacity-70">Notifications</En>
                 </h2>
-                <p className="mt-1.5 font-bold text-[var(--brown)]">
+                <p className="mt-1.5 font-bold text-[#fff8ec]">
                   عشان يوصلك تنبيه على شاشة الموبايل لما طلبك يجهز
                 </p>
                 <div className="mt-3">{state === "ios" ? iosGuidance : state === "denied" ? deniedGuidance : unsupportedGuidance}</div>
@@ -2340,36 +2344,36 @@ function PushEnable({ tracking, orderId, promptModal = false }: {
               </>
             ) : (
               <>
-                <h2 className="headline-tight mt-3 text-2xl leading-snug font-black text-[var(--brown)]">
+                <h2 className="headline-tight mt-3 text-2xl leading-snug font-black text-white">
                   فعّل إشعارات الطلب عشان يوصلك تنبيه على شاشة الموبايل لما طلبك يجهز
                 </h2>
-                <p className="mt-2 font-bold text-[var(--brown)] leading-relaxed">
+                <p className="mt-2 font-bold text-[#fff8ec] leading-relaxed">
                   طلبك <span className="price-pill text-sm">#{orderId}</span> وصل للكاشير.
                   دوس الزرار واختار <span dir="ltr" className="font-black">Allow</span> سماح،
                   وهيظهر إشعار على شاشة موبايلك أول ما يتحضّر ويجهز — حتى لو قفلت الصفحة أو الموبايل نفسه.
                 </p>
                 <div className="mt-4">{enableButton(true)}</div>
-                {state === "error" && <p className="mt-3 font-bold text-[var(--brand-red)]" role="alert">{message}</p>}
+                {state === "error" && <p className="mt-3 font-bold text-[#ffb3c1]" role="alert">{message}</p>}
                 <button type="button" onClick={() => setModalDismissed(true)}
-                  className="mt-3 w-full bg-[var(--surface2)] border-2 border-[var(--border)] text-[var(--brown)] font-black text-lg py-3.5 rounded-full active:scale-95 transition">
+                  className="mt-3 w-full bg-white/10 border-2 border-white/60 text-white font-black text-lg py-3.5 rounded-full active:scale-95 transition">
                   بعدين <En className="text-[10px] opacity-75">Later</En>
                 </button>
-                <p className="mt-3 text-sm font-bold text-[var(--dim)]">وما تنساش: ادفع عند الكاشير دلوقتي عشان يبدأ التحضير</p>
+                <p className="mt-3 text-sm font-bold text-[#fdeed3]">وما تنساش: ادفع عند الكاشير دلوقتي عشان يبدأ التحضير</p>
               </>
             )}
           </div>
         </div>
       )}
 
-      <div className="mt-5 bg-[var(--surface2)] border-2 border-[var(--green)] rounded-[1.6rem] px-5 py-4 text-center">
-        <p className="font-black text-lg text-[var(--green-deep)] flex items-center justify-center gap-2">
+      <div className="mt-5 bg-[#143d28] text-white border-2 border-[var(--green)] rounded-[1.6rem] px-5 py-4 text-center">
+        <p className="font-black text-lg text-white flex items-center justify-center gap-2">
           <FlatIcon name="bell" className="w-6 h-6" />
           إشعارات على شاشة الموبايل <En className="text-[9px] opacity-75 whitespace-nowrap shrink-0">Lock-screen push</En>
         </p>
         {state === "enabled" ? (
           <>
-            <p className="mt-2 font-bold text-[var(--green-deep)]" role="status">
-              <FlatIcon name="check" className="w-5 h-5 inline-block align-[-3px]" /> {message}
+            <p className="mt-2 font-bold text-white" role="status">
+              <FlatIcon name="check" className="w-5 h-5 inline-block align-[-3px] text-[#8ff0ae]" /> {message}
             </p>
             {lockScreenHelp}
           </>
@@ -2381,11 +2385,11 @@ function PushEnable({ tracking, orderId, promptModal = false }: {
           <div className="mt-2">{unsupportedGuidance}</div>
         ) : (
           <>
-            <p className="mt-1.5 font-bold text-[var(--brown)]">
+            <p className="mt-1.5 font-bold text-[#fff8ec]">
               فعّل إشعارات الطلب عشان يوصلك تنبيه على شاشة الموبايل لما طلبك يجهز — حتى لو قفلت الصفحة أو الموبايل نفسه.
             </p>
             {enableButton(false)}
-            {state === "error" && <p className="mt-2.5 font-bold text-[var(--brand-red)]" role="alert">{message}</p>}
+            {state === "error" && <p className="mt-2.5 font-bold text-[#ffb3c1]" role="alert">{message}</p>}
           </>
         )}
       </div>
